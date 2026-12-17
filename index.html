@@ -307,6 +307,11 @@
       align-items: center;
     }
 
+    .row input {
+      flex: 1;
+      min-width: 0;
+    }
+
     .row.space-between {
       justify-content: space-between;
     }
@@ -516,7 +521,7 @@
               <div class="digital" id="downtime-cost">$0</div>
             </div>
           </div>
-          <p class="hint" id="optimize-note">Click “Optimize mix” to search replica counts (1-6) that minimize downtime + infra cost while trying to meet your target.</p>
+          <p class="hint" id="optimize-note">Click “Optimize mix” to search replica counts (1-6) for the cheapest mix (infra + downtime cost) that meets your target.</p>
         </div>
 
         <div class="card">
@@ -622,6 +627,7 @@
       componentsList: document.getElementById('components-list'),
       addComponentBtn: document.getElementById('add-component'),
       optimizeBtn: document.getElementById('optimize'),
+      optimizeNote: document.getElementById('optimize-note'),
       addCatalogBtn: document.getElementById('add-catalog'),
       catalogSelect: document.getElementById('catalog-select'),
       provider: document.getElementById('cloud-provider'),
@@ -680,11 +686,14 @@
       const availability = forComponents.reduce((acc, c) => acc * effectiveAvailability(c), 1);
       const downtimeMinutes = (1 - availability) * minutes;
       const downtimeCost = downtimeMinutes * rpm;
-      const monthlyCost = forComponents.reduce(
-        (acc, c) => acc + (c.cost || 0) * HOURS_PER_MONTH * Math.max(1, c.replicas || 1),
+      const hourlyCost = forComponents.reduce(
+        (acc, c) => acc + (c.cost || 0) * Math.max(1, c.replicas || 1),
         0
       );
-      return { availability, downtimeMinutes, downtimeCost, monthlyCost, target };
+      const monthlyCost = hourlyCost * HOURS_PER_MONTH;
+      // Infra spend over the same period as downtime cost, so the two can be added.
+      const periodInfraCost = hourlyCost * (minutes / 60);
+      return { availability, downtimeMinutes, downtimeCost, monthlyCost, periodInfraCost, target };
     }
 
     function renderReplicaLeds(count) {
@@ -918,15 +927,25 @@
       const maxReplicas = 6;
       let best = null;
 
+      // Meeting the target comes first. Among mixes that meet it, pick the cheapest
+      // infra + downtime for the period. If none meet it, pick the smallest gap.
+      function better(a, b) {
+        if (a.meets !== b.meets) return a.meets;
+        if (!a.meets && a.gap !== b.gap) return a.gap < b.gap;
+        return a.total < b.total;
+      }
+
       function evaluate(candidate) {
         const metrics = computeMetrics(candidate);
         const gap = Math.max(metrics.target - metrics.availability, 0);
-        const infraCost = metrics.monthlyCost;
-        const penalty = gap > 0 ? gap * 1e6 : 0;
-        const score = infraCost + metrics.downtimeCost + penalty;
-        if (!best || score < best.score) {
-          best = { score, candidate: candidate.map((c) => ({ ...c })) };
-        }
+        const result = {
+          meets: gap === 0,
+          gap,
+          total: metrics.periodInfraCost + metrics.downtimeCost,
+          metrics,
+          candidate: candidate.map((c) => ({ ...c }))
+        };
+        if (!best || better(result, best)) best = result;
       }
 
       function dfs(index, current) {
@@ -947,6 +966,11 @@
           if (idx !== -1) components[idx] = { ...components[idx], replicas: c.replicas };
         });
         renderComponents();
+        const periodLabel = elements.period.options[elements.period.selectedIndex].text.toLowerCase();
+        const { periodInfraCost, downtimeCost } = best.metrics;
+        elements.optimizeNote.textContent = best.meets
+          ? `Cheapest mix that meets ${formatPercent(best.metrics.target)}: ${formatMoney(periodInfraCost)} infra + ${formatMoney(downtimeCost)} downtime ${periodLabel}.`
+          : `No mix of 1–${maxReplicas} replicas meets ${formatPercent(best.metrics.target)}. Closest: ${formatPercent(best.metrics.availability)}.`;
       }
     }
 
