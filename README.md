@@ -1,0 +1,144 @@
+# Cost of Resilience Calculator
+
+[![CI](https://github.com/bnelford/cost-of-resilience-calculator/actions/workflows/ci.yml/badge.svg)](https://github.com/bnelford/cost-of-resilience-calculator/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/demo-live-7ff5c6)](https://bnelford.github.io/cost-of-resilience-calculator/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![No build step](https://img.shields.io/badge/build%20step-none-brightgreen)](index.html)
+
+An interactive simulator for the trade-off between uptime and spend. Set an SLO target and what a
+minute of downtime costs the business, lay out the components in your service path, and dial
+replicas up and down to see what each extra nine actually costs.
+
+It is one self-contained HTML file. No framework, no build step, no network calls, no tracking.
+
+**[Try it live →](https://bnelford.github.io/cost-of-resilience-calculator/)** · Background and
+write-up on [beaunelford.org](https://beaunelford.org/tools/cost-of-resilience.html).
+
+![Cost of Resilience calculator with a three-component service path](docs/screenshot.png)
+
+---
+
+## Contents
+
+- [Why](#why)
+- [Using it](#using-it)
+- [How the model works](#how-the-model-works)
+- [Assumptions and limits](#assumptions-and-limits)
+- [Running locally](#running-locally)
+- [Refreshing catalog prices](#refreshing-catalog-prices)
+- [Running the tests](#running-the-tests)
+- [Deployment](#deployment)
+- [License](#license)
+
+## Why
+
+Availability targets usually get argued in the abstract: "we need four nines." This tool turns that
+into an economic question. Each extra nine costs more infrastructure, and each minute of downtime
+costs the business something. Somewhere the curves cross, and past that point more redundancy is
+money spent for no return. The calculator makes that point visible so engineering, reliability,
+and finance can argue from the same numbers.
+
+## Using it
+
+1. **Goal settings.** Pick a target SLO (99.0% to 99.999%), enter revenue or impact per minute of
+   downtime, choose a period (year, quarter, month), and pick a cloud provider for catalog prices.
+2. **System components.** Start from a preset (*Simple web + DB*, *Web + cache + DB*, *Large
+   distributed*), add components from the catalog, or add your own. For each one, set per-instance
+   availability, hourly cost, and replica count.
+3. **Results.** Overall availability, gap to target, expected downtime, downtime cost, and monthly
+   and annualized run-rate all recalculate as you type.
+4. **Optimize mix.** Searches replica counts from 1 to 6 for every component and picks the mix with
+   the lowest combined infrastructure and downtime cost, with a heavy penalty for missing the target.
+
+## How the model works
+
+For a component with per-instance availability `a` and `n` replicas, the component is down only
+when every replica is down:
+
+```
+A_component = 1 − (1 − a)^n
+```
+
+Components sit in series, so the service is up only when every component is up:
+
+```
+A_service = Π A_component
+```
+
+From there:
+
+```
+downtime minutes = (1 − A_service) × minutes in period
+downtime cost    = downtime minutes × impact per minute
+monthly run-rate = Σ hourly cost × replicas × 730
+annualized       = monthly run-rate × 12
+```
+
+## Assumptions and limits
+
+These are simplifications, and they all bias toward optimism:
+
+- **Independent failures.** Replicas never fail together. Real systems share zones, regions,
+  deploys, config, and dependencies, so correlated failure is the common case.
+- **Perfect failover.** A surviving replica takes the full load instantly with no failover time.
+- **Strict series path.** No partial degradation, retries, or graceful fallbacks are modelled.
+- **Illustrative prices.** Catalog prices are representative retail on-demand rates kept in
+  `index.html`. They are not live quotes and leave out storage, egress, licensing, and discounts.
+- **Mixed periods in the optimizer.** *Optimize mix* adds the monthly run-rate to the downtime cost
+  for the selected period. With the period set to *Per year*, infrastructure is under-weighted
+  relative to downtime.
+
+Use it to frame a conversation, not to size a production system.
+
+## Running locally
+
+Open `index.html` in a browser. That's it.
+
+To serve it over HTTP instead:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000/
+```
+
+## Refreshing catalog prices
+
+`scripts/update-catalog.js` pulls retail on-demand prices from the public AWS Price List API, the
+Azure Retail Prices API, and (optionally) the GCP Cloud Billing Catalog, and writes
+`catalog.generated.json`:
+
+```bash
+node scripts/update-catalog.js
+GCP_API_KEY=... node scripts/update-catalog.js   # include GCP
+```
+
+The page doesn't read that file. Its Content Security Policy blocks all network access, so you copy
+any updated prices into the `catalog` object in `index.html` by hand. The AWS download is a
+region-wide price file and can be tens of megabytes.
+
+The script only fetches public HTTPS endpoints on the expected hosts, follows same-host redirects
+only, sends the GCP key in a header instead of the URL, and redacts secrets from error output.
+
+## Running the tests
+
+Requires Node.js 22+ (for the built-in `WebSocket`) and Google Chrome or Chromium.
+
+```bash
+npm test
+```
+
+The calculator tests drive the real page in headless Chrome over the DevTools protocol. If Chrome
+isn't in a standard Linux location, point at it:
+
+```bash
+CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm test
+```
+
+## Deployment
+
+Every push and pull request runs the tests. Each push to `main` that passes deploys `index.html` to
+GitHub Pages at <https://bnelford.github.io/cost-of-resilience-calculator/>.
+
+## License
+
+[MIT](LICENSE) © Beau Nelford
