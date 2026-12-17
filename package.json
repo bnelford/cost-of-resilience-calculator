@@ -1,0 +1,31 @@
+{
+  "name": "cost-of-resilience-calculator",
+  "version": "1.0.0",
+  "description": "Interactive simulator for the trade-off between uptime targets, downtime cost, and infrastructure spend.",
+  "private": true,
+  "license": "MIT",
+  "author": "Beau Nelford",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bnelford/cost-of-resilience-calculator.git"
+  },
+  "homepage": "https://bnelford.github.io/cost-of-resilience-calculator/",
+  "bugs": {
+    "url": "https://github.com/bnelford/cost-of-resilience-calculator/issues"
+  },
+  "keywords": [
+    "slo",
+    "availability",
+    "reliability",
+    "resilience",
+    "finops",
+    "calculator"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "update-catalog": "node scripts/update-catalog.js"
+  }
+}

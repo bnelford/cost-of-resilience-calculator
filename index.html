@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; script-src-attr 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Simulate uptime targets, downtime cost, and cloud spend to find the right resilience trade-offs.">
   <title>Cost of Resilience | Uptime & Spend Simulator</title>
   <style>
     :root {
@@ -635,8 +636,16 @@
       resilienceGap: document.getElementById('resilience-gap')
     };
 
+    function formatPercent(value) {
+      return (value * 100).toFixed(3) + '%';
+    }
+
+    function formatMoney(value) {
+      return '$' + Math.round(value).toLocaleString();
+    }
+
     function escapeHtml(value) {
-      return String(value)
+      return String(value ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -644,12 +653,10 @@
         .replace(/'/g, '&#39;');
     }
 
-    function formatPercent(value) {
-      return (value * 100).toFixed(3) + '%';
-    }
-
-    function formatMoney(value) {
-      return '$' + Math.round(value).toLocaleString();
+    function cssAttr(value) {
+      const text = String(value);
+      if (window.CSS && typeof CSS.escape === 'function') return CSS.escape(text);
+      return text.replace(/["\\]/g, '\\$&');
     }
 
     function effectiveAvailability(component) {
@@ -713,9 +720,10 @@
       components.forEach((component) => {
         const card = document.createElement('div');
         card.className = 'card';
+        const id = escapeHtml(component.id);
 
         card.innerHTML = `
-          <div class="component-close" data-remove="${escapeHtml(component.id)}" title="Remove component">×</div>
+          <div class="component-close" data-remove="${id}" title="Remove component">×</div>
           <div class="component-header">
             <input type="text" value="${escapeHtml(component.name)}" aria-label="Component name" />
           </div>
@@ -729,16 +737,16 @@
               <label>Hourly cost per instance ($/hr)</label>
               <div class="row" style="gap: 6px; align-items: center;">
                 <input type="number" min="0" step="0.01" value="${escapeHtml(component.cost)}">
-                ${component.sku ? `<button class="btn secondary tiny" data-lookup="${escapeHtml(component.id)}">Lookup</button>` : ''}
+                ${component.sku ? `<button class="btn secondary tiny" data-lookup="${id}">Lookup</button>` : ''}
               </div>
               ${component.sku ? `<span class="hint">Retail lookup from ${escapeHtml(currentProvider.toUpperCase())} catalog.</span>` : ''}
             </div>
             <div class="field" style="gap: 10px;">
               <label>Replicas (for redundancy)</label>
               <div class="replica-control">
-                <button data-dec="${escapeHtml(component.id)}">-</button>
+                <button data-dec="${id}">-</button>
                 <div class="replica-count" aria-live="polite">${escapeHtml(component.replicas)}</div>
-                <button data-inc="${escapeHtml(component.id)}">+</button>
+                <button data-inc="${id}">+</button>
               </div>
             </div>
           </div>
@@ -760,12 +768,13 @@
         costInput.addEventListener('input', (e) => updateComponent(component.id, 'cost', Number(e.target.value)));
 
         card.querySelector('[data-remove]').addEventListener('click', () => removeComponent(component.id));
-        const lookupBtn = card.querySelector(`[data-lookup="${component.id}"]`);
+        const selectorId = cssAttr(component.id);
+        const lookupBtn = card.querySelector(`[data-lookup="${selectorId}"]`);
         if (lookupBtn) {
           lookupBtn.addEventListener('click', () => lookupPrice(component.id));
         }
-        card.querySelector(`[data-inc="${component.id}"]`).addEventListener('click', () => bumpReplicas(component.id, 1));
-        card.querySelector(`[data-dec="${component.id}"]`).addEventListener('click', () => bumpReplicas(component.id, -1));
+        card.querySelector(`[data-inc="${selectorId}"]`).addEventListener('click', () => bumpReplicas(component.id, 1));
+        card.querySelector(`[data-dec="${selectorId}"]`).addEventListener('click', () => bumpReplicas(component.id, -1));
 
         elements.componentsList.appendChild(card);
       });
