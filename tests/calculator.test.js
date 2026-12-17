@@ -135,13 +135,33 @@ test('default and edited scenarios keep the same calculator results', { timeout:
     expectMetrics(await page.metrics(), {
       availability: '100.000%',
       gap: '0.000%',
-      downtime: '0.0 min',
-      downtimeCost: '$8',
-      monthly: '$1,467',
-      annual: '$17,608',
-      replicas: ['4', '3', '3'],
+      downtime: '0.6 min',
+      downtimeCost: '$893',
+      monthly: '$1,022',
+      annual: '$12,264',
+      replicas: ['3', '2', '3'],
       names: ['API Gateway', 'Primary Database', 'Async Queue'],
     });
+    assert.match(
+      await page.evaluate(`document.getElementById('optimize-note').textContent`),
+      /^Cheapest mix that meets 99\.900%: \$12,264 infra \+ \$893 downtime per year\.$/
+    );
+
+    await page.openCalculator();
+    await page.evaluate(`(() => {
+      const el = document.getElementById('target-slo');
+      el.value = '0.99999';
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('#components-list input[type="number"]').value = '50';
+      document.querySelector('#components-list input[type="number"]').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('optimize').click();
+    })()`);
+    await page.settle();
+    assert.equal((await page.metrics()).replicas[0], '6');
+    assert.match(
+      await page.evaluate(`document.getElementById('optimize-note').textContent`),
+      /^No mix of 1–6 replicas meets 99\.999%\. Closest: /
+    );
 
     await page.openCalculator();
     await page.evaluate(`document.querySelector('[data-inc]').click()`);

@@ -47,8 +47,9 @@ and finance can argue from the same numbers.
    availability, hourly cost, and replica count.
 3. **Results.** Overall availability, gap to target, expected downtime, downtime cost, and monthly
    and annualized run-rate all recalculate as you type.
-4. **Optimize mix.** Searches replica counts from 1 to 6 for every component and picks the mix with
-   the lowest combined infrastructure and downtime cost, with a heavy penalty for missing the target.
+4. **Optimize mix.** Tries every combination of 1 to 6 replicas per component. Of the mixes that
+   meet the target, it picks the one with the lowest infrastructure plus downtime cost over the
+   selected period. If none meet the target, it picks the one that comes closest.
 
 ## How the model works
 
@@ -84,9 +85,9 @@ These are simplifications, and they all bias toward optimism:
 - **Strict series path.** No partial degradation, retries, or graceful fallbacks are modelled.
 - **Illustrative prices.** Catalog prices are representative retail on-demand rates kept in
   `index.html`. They are not live quotes and leave out storage, egress, licensing, and discounts.
-- **Mixed periods in the optimizer.** *Optimize mix* adds the monthly run-rate to the downtime cost
-  for the selected period. With the period set to *Per year*, infrastructure is under-weighted
-  relative to downtime.
+- **Exhaustive search.** *Optimize mix* checks 6ⁿ combinations for n components. On a laptop that's
+  about 0.1 s for the 7-component preset and 0.6 s for 8, and each further component multiplies
+  the time by about 6.
 
 Use it to frame a conversation, not to size a production system.
 
