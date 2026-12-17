@@ -59,7 +59,7 @@ async function launchChrome() {
   ], { stdio: 'ignore' });
 
   let targets;
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  for (let attempt = 0; attempt < 150; attempt += 1) {
     try {
       targets = await getJson(`http://127.0.0.1:${port}/json/list`);
       if (Array.isArray(targets) && targets.length) break;
