@@ -25,6 +25,7 @@ write-up on [beaunelford.org](https://beaunelford.org/tools/cost-of-resilience.h
 - [How the model works](#how-the-model-works)
 - [Assumptions and limits](#assumptions-and-limits)
 - [Running locally](#running-locally)
+- [iOS app](#ios-app)
 - [Refreshing catalog prices](#refreshing-catalog-prices)
 - [Running the tests](#running-the-tests)
 - [Deployment](#deployment)
@@ -101,6 +102,26 @@ To serve it over HTTP instead:
 python3 -m http.server 8000
 # then open http://localhost:8000/
 ```
+
+## iOS app
+
+`ios/` is a native SwiftUI version for iPhone and iPad (iOS 18+). It uses the same model and catalog,
+works offline, and saves your scenario on the device. It has no third-party dependencies.
+
+Open `ios/CostOfResilience.xcodeproj` in Xcode and run the `CostOfResilience` scheme. To run on a
+physical device, first pick your team under *Signing & Capabilities*.
+
+```bash
+xcodebuild test -project ios/CostOfResilience.xcodeproj -scheme CostOfResilience \
+  -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+It differs from the page in three ways: results that would round to 100% show extra digits instead,
+*Optimize mix* skips combinations that can't win (same answer, without the 6ⁿ search), and presets
+and optimizations can be undone.
+
+The catalog and presets are copied into `Model/Catalog.swift`. If you change them in `index.html`,
+change them there too; a test compares the two.
 
 ## Refreshing catalog prices
 
