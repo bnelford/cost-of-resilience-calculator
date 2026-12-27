@@ -12,11 +12,18 @@ struct ContentView: View {
             }
             if isWide {
                 ScrollView {
-                    ResultsPanel()
+                    VStack(alignment: .leading, spacing: 28) {
+                        ResultsPanel()
+                            .dimmedByTour(tour, unless: .results)
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Cost vs availability").font(.headline)
+                            CostChart()
+                        }
                         .dimmedByTour(tour, unless: .results)
-                        .padding()
+                    }
+                    .padding()
                 }
-                .frame(width: 320)
+                .frame(width: 340)
                 .background(Color.brandCard.opacity(0.5))
             }
         }

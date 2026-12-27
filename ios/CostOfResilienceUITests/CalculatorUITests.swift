@@ -109,6 +109,32 @@ final class CalculatorUITests: XCTestCase {
     }
 
     @MainActor
+    func testChartFollowsTheMix() {
+        launch()
+        let takeaway = app.staticTexts["chart-takeaway"]
+        for _ in 0..<4 where !(takeaway.exists && takeaway.isHittable) { app.swipeUp() }
+        XCTAssertTrue(takeaway.label.hasPrefix("More redundancy still pays"), takeaway.label)
+        // A slow drag stops without coasting, so the whole chart is in view.
+        let list = app.collectionViews.firstMatch
+        list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.75))
+            .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.68)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+        capture("chart-1")
+        app.buttons["Optimize mix"].tap()
+        let updated = expectation(for: NSPredicate(format: "label BEGINSWITH 'Your mix has the lowest'"), evaluatedWith: takeaway)
+        wait(for: [updated], timeout: 5)
+        sleep(1)
+        capture("chart-2")
+
+        // Dragging across the chart reads out other mixes.
+        let chart = app.descendants(matching: .any)["cost-chart"].firstMatch
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            .press(forDuration: 0.6, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5)),
+                   withVelocity: .slow, thenHoldForDuration: 1)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Your mix: '")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     private func expect(_ element: XCUIElement, _ value: String) {
         let matched = expectation(for: NSPredicate(format: "value == %@", value), evaluatedWith: element)
         wait(for: [matched], timeout: 5)

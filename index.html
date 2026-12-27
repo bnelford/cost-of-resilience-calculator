@@ -723,6 +723,7 @@
       elements.componentsList.innerHTML = '';
       if (!components.length) {
         elements.componentsList.innerHTML = '<div class="hint">No components yet — add one to begin.</div>';
+        updateOutputs();
         return;
       }
 
@@ -763,18 +764,20 @@
             ${renderReplicaLeds(component.replicas)}
           </div>
           <div class="component-meta">
-            <span class="pill">Effective availability: <strong>${escapeHtml(formatPercent(effectiveAvailability(component)))}</strong></span>
-            <span class="pill">Monthly spend: <strong>${escapeHtml(formatMoney(component.cost * HOURS_PER_MONTH * component.replicas))}</strong></span>
+            <span class="pill">Effective availability: <strong data-effective>${escapeHtml(formatPercent(effectiveAvailability(component)))}</strong></span>
+            <span class="pill">Monthly spend: <strong data-spend>${escapeHtml(formatMoney(component.cost * HOURS_PER_MONTH * component.replicas))}</strong></span>
           </div>
         `;
 
         const [nameInput, availabilityInput, costInput] = card.querySelectorAll('input');
+        const update = (key, value) => updateComponent(component.id, key, value, card);
 
-        nameInput.addEventListener('input', (e) => updateComponent(component.id, 'name', e.target.value));
-        availabilityInput.addEventListener('input', (e) => {
-          updateComponent(component.id, 'availability', Number(e.target.value) / 100);
-        });
-        costInput.addEventListener('input', (e) => updateComponent(component.id, 'cost', Number(e.target.value)));
+        nameInput.addEventListener('input', (e) => update('name', e.target.value));
+        availabilityInput.addEventListener('input', (e) => update('availability', Number(e.target.value) / 100));
+        costInput.addEventListener('input', (e) => update('cost', Number(e.target.value)));
+        // Tidy the number once editing is done, not while typing.
+        availabilityInput.addEventListener('change', (e) => { e.target.value = Number(e.target.value).toFixed(3); });
+        costInput.addEventListener('change', (e) => { e.target.value = String(Number(e.target.value)); });
 
         card.querySelector('[data-remove]').addEventListener('click', () => removeComponent(component.id));
         const selectorId = cssAttr(component.id);
@@ -792,6 +795,15 @@
     }
 
     function updateOutputs() {
+      if (!components.length) {
+        // No service path to evaluate, so there is no availability or downtime to report.
+        [elements.overallAvailability, elements.resilienceGap, elements.downtimeMinutes, elements.downtimeCost]
+          .forEach((el) => { el.textContent = '—'; });
+        animateNumber(elements.monthlyCost, 0);
+        elements.annualCost.textContent = formatMoney(0);
+        return;
+      }
+
       const target = Number(elements.targetSlo.value);
       const rpm = Number(elements.revenuePerMinute.value) || 0;
       const minutes = periodMinutes[elements.period.value] || periodMinutes.year;
@@ -815,11 +827,16 @@
       elements.resilienceGap.textContent = formatPercent(gap);
     }
 
-    function updateComponent(id, key, value) {
+    // Called while typing, so it updates the card in place. Re-rendering would replace the input
+    // being edited and drop focus after every keystroke.
+    function updateComponent(id, key, value, card) {
       const idx = components.findIndex((c) => c.id === id);
       if (idx === -1) return;
-      components[idx] = { ...components[idx], [key]: value };
-      renderComponents();
+      const component = { ...components[idx], [key]: value };
+      components[idx] = component;
+      card.querySelector('[data-effective]').textContent = formatPercent(effectiveAvailability(component));
+      card.querySelector('[data-spend]').textContent = formatMoney(component.cost * HOURS_PER_MONTH * component.replicas);
+      updateOutputs();
     }
 
     function removeComponent(id) {

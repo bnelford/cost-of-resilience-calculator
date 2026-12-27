@@ -216,6 +216,7 @@ test('default and edited scenarios keep the same calculator results', { timeout:
       let inputs = [...document.querySelectorAll('#components-list .card')].at(-1).querySelectorAll('input');
       inputs[1].value = '99.5';
       inputs[1].dispatchEvent(new Event('input', { bubbles: true }));
+      inputs[1].dispatchEvent(new Event('change', { bubbles: true }));
       inputs = [...document.querySelectorAll('#components-list .card')].at(-1).querySelectorAll('input');
       inputs[2].value = '0.2';
       inputs[2].dispatchEvent(new Event('input', { bubbles: true }));
@@ -232,6 +233,45 @@ test('default and edited scenarios keep the same calculator results', { timeout:
       names: ['API Gateway', 'Primary Database', 'Async Queue', 'New component'],
       nums: ['99.500', '0.06', '99.900', '0.55', '99.800', '0.04', '99.500', '0.2'],
     });
+  });
+});
+
+test('typing in a component field keeps focus and updates its card', { timeout: 30000 }, async () => {
+  await withPage(async (page) => {
+    await page.openCalculator();
+    const result = await page.evaluate(`(() => {
+      const card = document.querySelector('#components-list .card');
+      const kept = [...card.querySelectorAll('input')].map((input, i) => {
+        input.focus();
+        input.value = ['Edge', '99', '1.25'][i];
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return document.activeElement === input && input.value === ['Edge', '99', '1.25'][i];
+      });
+      return {
+        kept,
+        effective: card.querySelector('[data-effective]').textContent,
+        spend: card.querySelector('[data-spend]').textContent
+      };
+    })()`);
+    await page.settle();
+    assert.deepEqual(result, { kept: [true, true, true], effective: '99.990%', spend: '$1,825' });
+    expectMetrics(await page.metrics(), { monthly: '$2,285', annual: '$27,419' });
+  });
+});
+
+test('removing every component clears the results', { timeout: 30000 }, async () => {
+  await withPage(async (page) => {
+    await page.openCalculator();
+    await page.evaluate(`(() => {
+      for (let i = 0; i < 3; i += 1) document.querySelector('[data-remove]').click();
+    })()`);
+    await page.settle();
+    expectMetrics(await page.metrics(), {
+      availability: '—', gap: '—', downtime: '—', downtimeCost: '—', monthly: '$0', annual: '$0', names: [],
+    });
+    await page.evaluate(`document.querySelector('[data-template="simple"]').click()`);
+    await page.settle();
+    expectMetrics(await page.metrics(), { availability: '99.898%', monthly: '$343' });
   });
 });
 
