@@ -9,7 +9,8 @@ An interactive simulator for the trade-off between uptime and spend. Set an SLO 
 minute of downtime costs the business, lay out the components in your service path, and dial
 replicas up and down to see what each extra nine actually costs.
 
-It is one self-contained HTML file. No framework, no build step, no network calls, no tracking.
+The web version is one self-contained HTML file. No framework, no build step, no network calls, no
+tracking. There is also a native [iOS app](#ios-app), which you build with Xcode.
 
 **[Try it live →](https://bnelford.github.io/cost-of-resilience-calculator/)** · Background and
 write-up on [beaunelford.org](https://beaunelford.org/tools/cost-of-resilience.html).
@@ -108,20 +109,50 @@ python3 -m http.server 8000
 `ios/` is a native SwiftUI version for iPhone and iPad (iOS 18+). It uses the same model and catalog,
 works offline, and saves your scenario on the device. It has no third-party dependencies.
 
-Open `ios/CostOfResilience.xcodeproj` in Xcode and run the `CostOfResilience` scheme. To run on a
-physical device, first pick your team under *Signing & Capabilities*.
+### Build and run
+
+You need a Mac with Xcode 26 or later and an iOS simulator installed.
+
+**In Xcode:** open `ios/CostOfResilience.xcodeproj`, pick a simulator, and press Run (⌘R).
+
+**From the command line,** build the app, then install and open it in a simulator:
+
+```bash
+xcodebuild build -project ios/CostOfResilience.xcodeproj -scheme CostOfResilience \
+  -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath ios/build
+
+xcrun simctl boot 'iPhone 17'   # skip if it is already running
+open -a Simulator
+xcrun simctl install 'iPhone 17' ios/build/Build/Products/Debug-iphonesimulator/CostOfResilience.app
+xcrun simctl launch 'iPhone 17' org.beaunelford.CostOfResilience
+```
+
+If `xcodebuild` or `simctl` isn't found, point the command line tools at Xcode with
+`sudo xcode-select -s /Applications/Xcode.app`.
+
+**On your iPhone or iPad:** in Xcode, open the `CostOfResilience` target's *Signing & Capabilities*,
+pick your team, and change the bundle identifier to one of your own. Then select the device and press
+Run. With a free Apple account, you also have to trust the certificate on the device under *Settings →
+General → VPN & Device Management*, and the app stops opening after 7 days until you rebuild it.
+
+### Test
 
 ```bash
 xcodebuild test -project ios/CostOfResilience.xcodeproj -scheme CostOfResilience \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
+CI runs the unit tests; the UI tests only run locally.
+
+### Differences from the web version
+
 It differs from the page in three ways: results that would round to 100% show extra digits instead,
 *Optimize mix* skips combinations that can't win (same answer, without the 6ⁿ search), and presets
-and optimizations can be undone.
+and optimizations can be undone. A short tour runs on first launch; *Show tour* at the bottom of the
+screen replays it.
 
 The catalog and presets are copied into `Model/Catalog.swift`. If you change them in `index.html`,
-change them there too; a test compares the two. CI runs the unit tests; the UI tests only run locally.
+change them there too; a test compares the two.
 
 ## Refreshing catalog prices
 

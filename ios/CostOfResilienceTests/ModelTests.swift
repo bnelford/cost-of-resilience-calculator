@@ -196,6 +196,26 @@ struct FormatTests {
 }
 
 @MainActor
+struct TourTests {
+    @Test func runsOnceThenOnlyOnRequest() {
+        let defaults = UserDefaults(suiteName: "test-\(UUID())")!
+        let tour = Tour(defaults: defaults)
+        tour.startIfNeeded()
+        for step in TourStep.allCases {
+            #expect(tour.step == step)
+            tour.next()
+        }
+        #expect(tour.step == nil)
+
+        let relaunched = Tour(defaults: defaults)
+        relaunched.startIfNeeded()
+        #expect(relaunched.step == nil)
+        relaunched.start()
+        #expect(relaunched.step == .results)
+    }
+}
+
+@MainActor
 struct StoreTests {
     private func makeDefaults() -> UserDefaults { UserDefaults(suiteName: "test-\(UUID())")! }
 

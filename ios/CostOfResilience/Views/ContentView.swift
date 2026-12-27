@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(Tour.self) private var tour
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var isWide = false
 
@@ -12,6 +13,7 @@ struct ContentView: View {
             if isWide {
                 ScrollView {
                     ResultsPanel()
+                        .dimmedByTour(tour, unless: .results)
                         .padding()
                 }
                 .frame(width: 320)

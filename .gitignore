@@ -2,3 +2,4 @@
 node_modules/
 catalog.generated.json
 xcuserdata/
+ios/build/

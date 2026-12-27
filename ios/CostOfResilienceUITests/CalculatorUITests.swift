@@ -9,11 +9,17 @@ final class CalculatorUITests: XCTestCase {
         app = XCUIApplication()
         app.launchEnvironment["SCENARIO_SUITE"] = "ui-\(UUID())"
         app.launchArguments = ["-AppleLocale", "en_US", "-AppleLanguages", "(en)"]
+    }
+
+    @MainActor
+    private func launch(skippingTour: Bool = true) {
+        if skippingTour { app.launchArguments += ["-tour.completed", "YES"] }
         app.launch()
     }
 
     @MainActor
     func testDialOptimizeUndoAndRelaunch() {
+        launch()
         let monthly = app.descendants(matching: .any)["monthly-cost"]
         XCTAssertTrue(monthly.waitForExistence(timeout: 10))
         XCTAssertEqual(monthly.value as? String, "$548")
@@ -37,6 +43,7 @@ final class CalculatorUITests: XCTestCase {
 
     @MainActor
     func testTypingKeepsFocusAndUpdatesResults() {
+        launch()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'API Gateway'")).firstMatch
             .coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap() // clear of the floating button
         let cost = app.textFields["Hourly cost per instance, dollars"]
@@ -63,11 +70,42 @@ final class CalculatorUITests: XCTestCase {
 
     @MainActor
     func testPresetFromMenu() {
+        launch()
         app.buttons["Add"].tap()
         app.buttons["Replace with preset"].tap()
         app.buttons["Large distributed"].tap()
         expect(app.descendants(matching: .any)["monthly-cost"], "$2,767")
         capture("4-large")
+    }
+
+    @MainActor
+    func testTourRunsOnceAndCanBeReplayed() {
+        launch(skippingTour: false)
+        let title = app.staticTexts["tour-title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        for (index, expected) in ["What does another nine cost?", "Set your goal", "Build your service path"].enumerated() {
+            XCTAssertTrue(app.staticTexts[expected].waitForExistence(timeout: 5))
+            sleep(1)
+            capture("tour-\(index + 1)")
+            app.buttons["Next"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["Find the cheapest mix"].waitForExistence(timeout: 5))
+        sleep(1)
+        capture("tour-4")
+        app.buttons["Get started"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["Optimize mix"].waitForExistence(timeout: 10))
+        XCTAssertFalse(title.waitForExistence(timeout: 3))
+
+        let replay = app.buttons["Show tour"]
+        for _ in 0..<4 where !(replay.exists && replay.isHittable) { app.swipeUp() }
+        replay.tap()
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        app.buttons["Skip tour"].tap()
+        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
     }
 
     @MainActor
