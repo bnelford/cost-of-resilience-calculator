@@ -23,6 +23,27 @@ jobs:
           node-version: 22
       - run: npm test
 
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run iOS unit tests
+        run: |
+          xcodebuild test \
+            -project ios/CostOfResilience.xcodeproj \
+            -scheme CostOfResilience \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -only-testing:CostOfResilienceTests \
+            -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-test-results
+          path: ${{ runner.temp }}/ios-tests.xcresult
+          if-no-files-found: ignore
+
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test

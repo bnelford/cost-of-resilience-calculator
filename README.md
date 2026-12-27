@@ -121,7 +121,7 @@ It differs from the page in three ways: results that would round to 100% show ex
 and optimizations can be undone.
 
 The catalog and presets are copied into `Model/Catalog.swift`. If you change them in `index.html`,
-change them there too; a test compares the two.
+change them there too; a test compares the two. CI runs the unit tests; the UI tests only run locally.
 
 ## Refreshing catalog prices
 
@@ -158,7 +158,8 @@ CHROME_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" npm t
 
 ## Deployment
 
-Every push and pull request runs the tests. Each push to `main` that passes deploys `index.html` to
+Every pull request and push to `main` runs the web tests and the iOS unit tests. Each push to `main`
+that passes the web tests deploys `index.html` to
 GitHub Pages at <https://bnelford.github.io/cost-of-resilience-calculator/>.
 
 ## License
