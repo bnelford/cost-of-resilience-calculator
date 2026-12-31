@@ -57,6 +57,13 @@ struct ScenarioView: View {
             }
             goals
             components
+            if resultsPlacement != .none {
+                Section("Cost vs availability") {
+                    CostChart()
+                        .dimmedByTour(tour, unless: nil)
+                }
+                .listRowBackground(Color.brandCard)
+            }
             about
         }
     }

@@ -17,18 +17,41 @@ enum Optimizer {
     }
 
     static func bestReplicas(for scenario: Scenario) -> [Int]? {
-        guard !scenario.components.isEmpty else { return nil }
+        let layers = search(scenario)
+        guard let finalists = layers.last else { return nil }
+        let scored = finalists.map {
+            Metrics(availability: $0.availability, hourlyCost: $0.hourlyCost, scenario: scenario)
+        }
+        guard var index = scored.indices.min(by: { isBetter(scored[$0], than: scored[$1]) }) else { return nil }
 
-        var layers: [[Mix]] = [[Mix(availability: 1, hourlyCost: 0, parent: -1, replicas: 0)]]
+        var replicas: [Int] = []
+        for layer in layers.reversed() {
+            replicas.append(layer[index].replicas)
+            index = layer[index].parent
+        }
+        return replicas.reversed()
+    }
+
+    /// The cheapest way to reach each achievable availability, from least to most available.
+    static func frontier(for scenario: Scenario) -> [Metrics] {
+        (search(scenario).last ?? []).map {
+            Metrics(availability: $0.availability, hourlyCost: $0.hourlyCost, scenario: scenario)
+        }
+    }
+
+    /// Undominated partial mixes after each component. The last layer holds the full mixes.
+    private static func search(_ scenario: Scenario) -> [[Mix]] {
+        var layers: [[Mix]] = []
         for component in scenario.components {
+            let previous = layers.last ?? [Mix(availability: 1, hourlyCost: 0, parent: -1, replicas: 0)]
             let options = (1...maxReplicas).map { count -> (Int, Double, Double) in
                 var copy = component
                 copy.replicas = count
                 return (count, copy.effectiveAvailability, component.hourlyCost * Double(count))
             }
             var candidates: [Mix] = []
-            candidates.reserveCapacity(layers[layers.count - 1].count * maxReplicas)
-            for (parent, mix) in layers[layers.count - 1].enumerated() {
+            candidates.reserveCapacity(previous.count * maxReplicas)
+            for (parent, mix) in previous.enumerated() {
                 for (count, availability, cost) in options {
                     candidates.append(Mix(
                         availability: mix.availability * availability,
@@ -40,19 +63,7 @@ enum Optimizer {
             }
             layers.append(undominated(candidates))
         }
-
-        let finalists = layers[layers.count - 1]
-        let scored = finalists.map {
-            Metrics(availability: $0.availability, hourlyCost: $0.hourlyCost, scenario: scenario)
-        }
-        guard var index = scored.indices.min(by: { isBetter(scored[$0], than: scored[$1]) }) else { return nil }
-
-        var replicas: [Int] = []
-        for layer in layers.dropFirst().reversed() {
-            replicas.append(layer[index].replicas)
-            index = layer[index].parent
-        }
-        return replicas.reversed()
+        return layers
     }
 
     static func isBetter(_ a: Metrics, than b: Metrics) -> Bool {

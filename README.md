@@ -109,6 +109,14 @@ python3 -m http.server 8000
 `ios/` is a native SwiftUI version for iPhone and iPad (iOS 18+). It uses the same model and catalog,
 works offline, and saves your scenario on the device. It has no third-party dependencies.
 
+| Results and service path | Cost vs availability | First-run tour |
+| --- | --- | --- |
+| <img src="docs/ios/iphone-results.png" width="240" alt="iPhone app after optimizing: 99.9999% availability, $893 downtime cost and $12,264 infrastructure a year"> | <img src="docs/ios/iphone-chart.png" width="240" alt="Chart of infrastructure, downtime and total cost against nines of availability, with the current mix marked"> | <img src="docs/ios/iphone-tour.png" width="240" alt="Tour card explaining how to add replicas to the service path"> |
+
+On iPad, results and the chart stay beside the controls:
+
+<img src="docs/ios/ipad.png" width="560" alt="iPad app with controls on the left and results and the cost chart on the right">
+
 ### Build and run
 
 You need a Mac with Xcode 26 or later and an iOS simulator installed.
@@ -148,7 +156,8 @@ CI runs the unit tests; the UI tests only run locally.
 
 It differs from the page in three ways: results that would round to 100% show extra digits instead,
 *Optimize mix* skips combinations that can't win (same answer, without the 6ⁿ search), and presets
-and optimizations can be undone. A short tour runs on first launch; *Show tour* at the bottom of the
+and optimizations can be undone. The app also charts cost against availability, showing where more
+nines stop paying for themselves; the page doesn't have this chart. A short tour runs on first launch; *Show tour* at the bottom of the
 screen replays it.
 
 The catalog and presets are copied into `Model/Catalog.swift`. If you change them in `index.html`,

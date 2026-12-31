@@ -185,6 +185,59 @@ struct OptimizerTests {
     }
 }
 
+struct CostCurveTests {
+    @Test func bestIsTheLowestTotalOfAnyMix() throws {
+        let scenario = Scenario()
+        var totals: [Double] = []
+        for a in 1...6 { for b in 1...6 { for c in 1...6 {
+            var copy = scenario
+            for (index, count) in [a, b, c].enumerated() { copy.components[index].replicas = count }
+            totals.append(try #require(copy.metrics).periodTotal)
+        } } }
+        let curve = try #require(CostCurve(scenario: scenario))
+        #expect(curve.best.total == totals.min())
+        #expect(curve.points.contains(curve.best))
+        #expect(curve.takeaway.hasPrefix("More redundancy still pays"))
+    }
+
+    @Test func tradesInfraForDowntime() throws {
+        let points = try #require(CostCurve(scenario: Scenario())).points
+        for (a, b) in zip(points, points.dropFirst()) {
+            #expect(a.availability < b.availability && a.infra < b.infra && a.downtime > b.downtime)
+        }
+    }
+
+    @Test func takeawayFollowsTheMix() throws {
+        var scenario = Scenario()
+        for (index, count) in try #require(Optimizer.bestReplicas(for: scenario)).enumerated() {
+            scenario.components[index].replicas = count
+        }
+        #expect(try #require(CostCurve(scenario: scenario)).takeaway.hasPrefix("Your mix has the lowest total cost."))
+        for index in scenario.components.indices { scenario.components[index].replicas = 6 }
+        #expect(try #require(CostCurve(scenario: scenario)).takeaway.hasPrefix("You are past the point"))
+    }
+
+    @Test func freeDowntimeAndEmptyScenarios() throws {
+        var scenario = Scenario()
+        scenario.impactPerMinute = 0
+        let curve = try #require(CostCurve(scenario: scenario))
+        #expect(curve.best == curve.points.first)
+        scenario.components = []
+        #expect(CostCurve(scenario: scenario) == nil)
+    }
+
+    @Test func largeScenarioIsThinned() throws {
+        var scenario = Scenario()
+        scenario.components = (0..<20).map { index in
+            Component(name: "c", availability: 0.99 + Double(index) * 0.00047,
+                      hourlyCost: 0.0713 + Double(index * index) * 0.01317, replicas: 1)
+        }
+        let curve = try #require(CostCurve(scenario: scenario))
+        #expect(curve.points.count <= 124)
+        #expect(curve.points.contains(curve.best))
+    }
+}
+
 struct FormatTests {
     @Test func neverRoundsUpToPerfect() {
         #expect(Format.availability(0.999, locale: us) == "99.900%")
